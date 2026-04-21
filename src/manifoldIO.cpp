@@ -1,6 +1,7 @@
 
 
-#include "manifold/meshIO.h"
+//#include "manifold/meshIO.h"
+#include "manifoldIO.h"
 
 #include "miniz.h"
 #include "rapidxml.hpp"
@@ -16,7 +17,8 @@
 
 //3MF functions:
 
-manifold::Manifold ImportMesh3MF(const std::string& filename)
+//just gets meshGL, no metadata
+manifold::MeshGL ImportMeshGL3MF(const std::string& filename)
 {
 	manifold::MeshGL mesh;
 
@@ -106,132 +108,10 @@ manifold::Manifold ImportMesh3MF(const std::string& filename)
     mz_free(uncomp_data);
     mz_zip_reader_end(&zip_archive);
 
-	return manifold::Manifold(mesh);
+	return mesh;
 }
 
-std::vector<manifold::Manifold> ImportMeshes3MF(const std::string& filename)
-{
-	//std::vector<manifold::MeshGL> meshes;
-	std::vector<manifold::Manifold> meshes;
-
-	mz_zip_archive zip_archive;
-    mz_bool status;
-    int i;
-    int file_index = -1;
-    const char* model_file_name = "3D/3dmodel.model"; // Standard path in 3MF
-
-    // 1. Initialize the zip archive struct
-    memset(&zip_archive, 0, sizeof(zip_archive));
-
-    // 2. Open the 3MF file (as a zip) for reading
-    status = mz_zip_reader_init_file(&zip_archive, filename.c_str(), 0);
-    if (!status) {
-		return meshes;
-	}
-
-    // 3. Search for the main model file within the archive
-    for (i = 0; i < (int)mz_zip_reader_get_num_files(&zip_archive); ++i) {
-        char current_filename[MZ_ZIP_MAX_ARCHIVE_FILENAME_SIZE];
-		if (mz_zip_reader_get_filename(&zip_archive, i, current_filename, sizeof(current_filename))) {
-
-            if (strcmp(model_file_name, current_filename) == 0) {
-                file_index = i;
-                break;
-            }
-        }
-    }
-
-    if (file_index == -1) {
-        mz_zip_reader_end(&zip_archive);
-        return meshes;
-    }
-
-    // 4. Extract the file content into a buffer
-    size_t uncomp_size;
-    void* uncomp_data = mz_zip_reader_extract_to_heap(&zip_archive, file_index, &uncomp_size, 0);
-    if (!uncomp_data) {
-        mz_zip_reader_end(&zip_archive);
-        return meshes;
-    }
-	
-	//rapidxml seems to add non printable characters to XML string, sometimes...
-	std::string uc = std::string((char *) uncomp_data);
-	if (uc.size() > uncomp_size)
-		uc.resize(uncomp_size);
-
-    //printf("Successfully extracted '%s'. Size: %zu bytes.\n", model_file_name, uncomp_size);
-	//std::string uc = std::string((char *) uncomp_data);
-	//std::cout << uc << std::endl << uc.size() << " characters" << std::endl;
-	//std::cout << std::string((char *) uncomp_data) << std::endl << "end of text, " << std::string((char *) uncomp_data).size() << " characters." << std::endl;
-	//std::cout << uncomp_data << std::endl << "end of text." << std::endl;
-	//fflush(stdout);
-
-	rapidxml::xml_document<> doc;    // character type defaults to char
-	//doc.parse<0>((char *) uncomp_data);    // 0 means default parse flags
-	doc.parse<0>((char *) uc.c_str());  // use resized string, if it was bigger than uncomp_size
-	
-	rapidxml::xml_node<>* root_node = doc.first_node("model");
-	
-	if (root_node) {
-		
-		rapidxml::xml_node<>* obj = doc.first_node("model")->first_node("resources")->first_node("object");
-		
-		while(obj) {
-			//printf("Object:\n");
-			
-			rapidxml::xml_node<>* mesh = obj->first_node("mesh");
-			
-			while(mesh) {
-			
-				rapidxml::xml_node<>* vertices = mesh->first_node("vertices");
-			
-				manifold::MeshGL m;
-		
-				rapidxml::xml_node<>* vert = vertices->first_node();
-				int vcount = 0;
-				while(vert) {
-					float v[3];
-					v[0] = atof(vert->first_attribute("x")->value()); 
-					v[1] = atof(vert->first_attribute("y")->value()); 
-					v[2] = atof(vert->first_attribute("z")->value()); 
-					m.vertProperties.insert(m.vertProperties.end(), {v[0], v[1], v[2]});
-					vcount++;
-					vert = vert->next_sibling();
-				}
-				//printf("\tVertices: %d\n", vcount);
-
-				rapidxml::xml_node<>* triangles = mesh->first_node("triangles");
-	
-				rapidxml::xml_node<>* tri = triangles->first_node();
-				int tcount = 0;
-				while(tri) {
-					uint32_t t[3];
-					t[0] = atoi(tri->first_attribute("v1")->value()); 
-					t[1] = atoi(tri->first_attribute("v2")->value()); 
-					t[2] = atoi(tri->first_attribute("v3")->value()); 
-					m.triVerts.insert(m.triVerts.end(), {t[0], t[1], t[2]});
-					tcount++;
-					tri = tri->next_sibling();
-				}
-				//printf("\tFaces: %d\n", tcount); fflush(stdout);
-			
-				meshes.push_back(manifold::Manifold(m));
-				mesh = mesh->next_sibling();
-				
-			}
-			
-			obj = obj->next_sibling();
-		}
-	}
-
-    mz_free(uncomp_data);
-    mz_zip_reader_end(&zip_archive);
-	
-	return meshes;
-}
-
-
-
+//just saves MeshGL, no metadata
 bool ExportMeshGL3MF(const std::string& filename, const manifold::MeshGL &mesh)
 {
 	//manifold::MeshGL mesh = m.GetMeshGL();
@@ -305,13 +185,138 @@ bool ExportMeshGL3MF(const std::string& filename, const manifold::MeshGL &mesh)
 	
 }
 
-bool ExportMesh3MF(const std::string& filename, const manifold::Manifold& m)
+//loada a vector of cad_structs from 3MF
+std::vector<cad_struct> ImportMeshes3MF(const std::string& filename)
 {
-	manifold::MeshGL mesh = m.GetMeshGL();
-	return ExportMeshGL3MF(filename, mesh);
-}
+	std::vector<cad_struct> c;
+
+	mz_zip_archive zip_archive;
+    mz_bool status;
+    int i;
+    int file_index = -1;
+    const char* model_file_name = "3D/3dmodel.model"; // Standard path in 3MF
+
+    // 1. Initialize the zip archive struct
+    memset(&zip_archive, 0, sizeof(zip_archive));
+
+    // 2. Open the 3MF file (as a zip) for reading
+    status = mz_zip_reader_init_file(&zip_archive, filename.c_str(), 0);
+    if (!status) {
+		return c;
+	}
+
+    // 3. Search for the main model file within the archive
+    for (i = 0; i < (int)mz_zip_reader_get_num_files(&zip_archive); ++i) {
+        char current_filename[MZ_ZIP_MAX_ARCHIVE_FILENAME_SIZE];
+		if (mz_zip_reader_get_filename(&zip_archive, i, current_filename, sizeof(current_filename))) {
+
+            if (strcmp(model_file_name, current_filename) == 0) {
+                file_index = i;
+                break;
+            }
+        }
+    }
+
+    if (file_index == -1) {
+        mz_zip_reader_end(&zip_archive);
+        return c;
+    }
+
+    // 4. Extract the file content into a buffer
+    size_t uncomp_size;
+    void* uncomp_data = mz_zip_reader_extract_to_heap(&zip_archive, file_index, &uncomp_size, 0);
+    if (!uncomp_data) {
+        mz_zip_reader_end(&zip_archive);
+        return c;
+    }
+	
+	//rapidxml seems to add non printable characters to XML string, sometimes...
+	std::string uc = std::string((char *) uncomp_data);
+	if (uc.size() > uncomp_size)
+		uc.resize(uncomp_size);
+
+    //printf("Successfully extracted '%s'. Size: %zu bytes.\n", model_file_name, uncomp_size);
+	//std::string uc = std::string((char *) uncomp_data);
+	//std::cout << uc << std::endl << uc.size() << " characters" << std::endl;
+	//std::cout << std::string((char *) uncomp_data) << std::endl << "end of text, " << std::string((char *) uncomp_data).size() << " characters." << std::endl;
+	//std::cout << uncomp_data << std::endl << "end of text." << std::endl;
+	//fflush(stdout);
+
+	rapidxml::xml_document<> doc;    // character type defaults to char
+	//doc.parse<0>((char *) uncomp_data);    // 0 means default parse flags
+	doc.parse<0>((char *) uc.c_str());  // use resized string, if it was bigger than uncomp_size
+	
+	rapidxml::xml_node<>* root_node = doc.first_node("model");
+	
+	if (root_node) {
+		
+		rapidxml::xml_node<>* obj = doc.first_node("model")->first_node("resources")->first_node("object");
+		
+		while(obj) {
+			//printf("Object:\n");
+			
+			rapidxml::xml_node<>* mesh = obj->first_node("mesh");
+			
+			while(mesh) {
+			
+				rapidxml::xml_node<>* vertices = mesh->first_node("vertices");
+			
+				manifold::MeshGL m;
+		
+				rapidxml::xml_node<>* vert = vertices->first_node();
+				int vcount = 0;
+				while(vert) {
+					float v[3];
+					v[0] = atof(vert->first_attribute("x")->value()); 
+					v[1] = atof(vert->first_attribute("y")->value()); 
+					v[2] = atof(vert->first_attribute("z")->value()); 
+					m.vertProperties.insert(m.vertProperties.end(), {v[0], v[1], v[2]});
+					vcount++;
+					vert = vert->next_sibling();
+				}
+				//printf("\tVertices: %d\n", vcount);
+
+				rapidxml::xml_node<>* triangles = mesh->first_node("triangles");
+	
+				rapidxml::xml_node<>* tri = triangles->first_node();
+				int tcount = 0;
+				while(tri) {
+					uint32_t t[3];
+					t[0] = atoi(tri->first_attribute("v1")->value()); 
+					t[1] = atoi(tri->first_attribute("v2")->value()); 
+					t[2] = atoi(tri->first_attribute("v3")->value()); 
+					m.triVerts.insert(m.triVerts.end(), {t[0], t[1], t[2]});
+					tcount++;
+					tri = tri->next_sibling();
+				}
+				//printf("\tFaces: %d\n", tcount); fflush(stdout);
+			
+				cad_struct ci;
+				ci.m = manifold::Manifold(m);
+				c.push_back(ci);
+				mesh = mesh->next_sibling();
 				
-bool ExportMeshes3MF(const std::string& filename, const std::vector<manifold::Manifold> ms)
+			}
+			
+			obj = obj->next_sibling();
+		}
+	}
+
+    mz_free(uncomp_data);
+    mz_zip_reader_end(&zip_archive);
+	
+	return c;
+}
+
+//bool ExportMesh3MF(const std::string& filename, const manifold::Manifold& m)
+//bool ExportMesh3MF(const std::string& filename, const manifold::Manifold& m)
+//{
+//	manifold::MeshGL mesh = m.GetMeshGL();
+//	return ExportMeshGL3MF(filename, mesh);
+//}
+				
+//bool ExportMeshes3MF(const std::string& filename, const std::vector<manifold::Manifold> ms)
+bool ExportMeshes3MF(const std::string& filename, const std::vector<cad_struct> cs)
 {
 	std::string comment = "";
 	std::string unit = "millimeter";
@@ -347,15 +352,15 @@ bool ExportMeshes3MF(const std::string& filename, const std::vector<manifold::Ma
 	buffer << "    <resources>" << std::endl;
 	
 	int id = 0;
-	for (auto msh : ms) {
-		buffer << "      <object id=\"" << id << "\" type=\"model\">" << std::endl;
+	for (auto msh : cs) {
+		buffer << "      <object id=" << "\"" << id << "\"" << " name=\""  << msh.name << "\" type=\"model\">" << std::endl;
 		buffer << "        <mesh>" << std::endl;
 		buffer << "          <vertices>" << std::endl;
 
 		buffer << std::setiosflags(std::ios_base::fixed);
 		buffer << std::setprecision(18);
 		
-		manifold::MeshGL m = msh.GetMeshGL();
+		manifold::MeshGL m = msh.m.GetMeshGL();
 
 		for (size_t i = 0; i < m.NumVert(); ++i) {
 			float v[3];

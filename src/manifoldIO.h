@@ -3,6 +3,12 @@
 
 #include "manifold/manifold.h"
 
+struct cad_struct {
+	manifold::Manifold m;
+	std::string name;
+	std::string uuid;
+};
+
 //STL routines:
 manifold::MeshGL ImportMeshSTL(const std::string& filename);
 
@@ -10,6 +16,7 @@ bool ExportMeshSTL(const std::string& filename, const manifold::MeshGL& mesh);
 
 
 //3MF routines:
+/*
 manifold::Manifold ImportMesh3MF(const std::string& filename);
 
 std::vector<manifold::Manifold> ImportMeshes3MF(const std::string& filename);
@@ -18,6 +25,12 @@ bool ExportMesh3MF(const std::string& filename, const manifold::Manifold& mesh);
 bool ExportMeshGL3MF(const std::string& filename, const manifold::MeshGL &mesh);
 				
 bool ExportMeshes3MF(const std::string& filename, const std::vector<manifold::Manifold> meshes);
+*/
+
+manifold::MeshGL ImportMeshGL3MF(const std::string& filename);
+bool ExportMeshGL3MF(const std::string& filename, const manifold::MeshGL &mesh);
+std::vector<cad_struct> ImportMeshes3MF(const std::string& filename);
+bool ExportMeshes3MF(const std::string& filename, const std::vector<cad_struct> cs);
 
 inline std::string manifoldError(const manifold::Manifold::Error& error) {
   switch (error) {

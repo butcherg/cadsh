@@ -11,7 +11,9 @@
 //#include "heightmap.h"
 #include "manifold_tidbits.h"
 
-static std::vector<manifold::Manifold> m;
+
+//static std::vector<manifold::Manifold> m;
+static std::vector<cad_struct> c;
 static bool verbose = false;
 static bool all = false;
 
@@ -150,26 +152,26 @@ std::string executeParameter(std::string parameter)
 	}
 		
 	//cmd -input/output:
-	
+
 	else if (t[0] == "clear") { 
-		int msize = m.size();
+		int msize = c.size();
 		if (verbose) {
 			if (msize == 1)
-				std::cout << "clear:" << m.size() << " mesh" << std::endl;
+				std::cout << "clear:" << msize << " mesh" << std::endl;
 			else
-				std::cout << "clear:" << m.size() << " meshes" << std::endl;
+				std::cout << "clear:" << msize << " meshes" << std::endl;
 		}
-		m.clear();
+		c.clear();
 	}
-		
+
 	else if (t[0] == "load") {  //cmd --load:filename
 		if (t.size() >= 2) {
 			std::filesystem::path p = std::string(t[1]);
 			if (p.extension() == ".3mf") {
-				std::vector<manifold::Manifold> mm = ImportMeshes3MF(t[1]);
+				std::vector<cad_struct> mm = ImportMeshes3MF(t[1]);
 				int count = 0;
 				for (auto msh : mm) {
-					m.push_back(msh);
+					c.push_back(msh);
 					count++;
 				}
 				if (verbose) std::cout << "load:" << t[1] << ", " << count << " meshes" << std::endl;
@@ -182,8 +184,10 @@ std::string executeParameter(std::string parameter)
 				manifold::Manifold mm(msh);
 				if (mm.Status() != manifold::Manifold::Error::NoError)
 					return "load: STL too borked to make a Manifold";
-				m.push_back(mm);
-				if (verbose) std::cout << "load:" << t[1] << ", " << m.size() << " meshes" << std::endl;
+				cad_struct cm;
+				cm.m = mm;
+				c.push_back(cm);
+				if (verbose) std::cout << "load:" << t[1] << ", " << c.size() << " meshes" << std::endl;
 			}
 			else
 				std::cout << "invalid filename: " << t[1] << std::endl;
@@ -196,7 +200,7 @@ std::string executeParameter(std::string parameter)
 			std::filesystem::path p = std::string(t[1]);
 			if (p.extension() == ".3mf") {
 				if (verbose) std::cout << "save:" << t[1] << std::endl;
-				ExportMeshes3MF(t[1], m);
+				ExportMeshes3MF(t[1], c);
 				
 			}
 			else
@@ -206,36 +210,36 @@ std::string executeParameter(std::string parameter)
 	}
 	
 	else if (t[0] == "status") {
-		if (m.size() == 1)
-			std::cout << m.size() << " mesh" << std::endl;
+		if (c.size() == 1)
+			std::cout << c.size() << " mesh" << std::endl;
 		else
-			std::cout << m.size() << " meshes" << std::endl;
+			std::cout << c.size() << " meshes" << std::endl;
 	}
-		
+
 	else if (t[0] == "info") {
-		for (unsigned i=0; i<m.size(); i++)
+		for (unsigned i=0; i<c.size(); i++)
 			std::cout << i << ":" 
-				<< " NumVert:" << m[i].NumVert() 
-				<< " NumEdge:" << m[i].NumEdge()
-				<< " NumTri:" << m[i].NumTri()
-				<< " NumProp:" << m[i].NumProp()
-				<< " NumPropVert:" << m[i].NumPropVert()
-				<< " Genus:" << m[i].Genus()
-				<< " Tolerance:" << m[i].GetTolerance()
-				<< " Status:" << manifoldError(m[i].Status()) 
+				<< " NumVert:" << c[i].m.NumVert() 
+				<< " NumEdge:" << c[i].m.NumEdge()
+				<< " NumTri:" << c[i].m.NumTri()
+				<< " NumProp:" << c[i].m.NumProp()
+				<< " NumPropVert:" << c[i].m.NumPropVert()
+				<< " Genus:" << c[i].m.Genus()
+				<< " Tolerance:" << c[i].m.GetTolerance()
+				<< " Status:" << manifoldError(c[i].m.Status()) 
 				<< std::endl;
 	}
 		
 	else if (t[0] == "calculatenormals") {
 			
 		if (all) {
-			if (verbose) std::cout << "calculatenormals, " << m.size() << " meshes" << std::endl;
-			for (auto &mm : m)
-				mm = mm.CalculateNormals(0); 
+			if (verbose) std::cout << "calculatenormals, " << c.size() << " meshes" << std::endl;
+			for (auto &mm : c)
+				mm.m = mm.m.CalculateNormals(0); 
 		}
 		else {
 			if (verbose) std::cout << "calculatenormals, last mesh" << std::endl;
-			m[m.size()-1] = m[m.size()-1].CalculateNormals(0);
+			c[c.size()-1].m = c[c.size()-1].m.CalculateNormals(0);
 		}
 	}
 		
@@ -255,8 +259,9 @@ std::string executeParameter(std::string parameter)
 				if (p[3] == "ctr")
 					ctr = true;
 			}
-			
-			m.push_back(manifold::Manifold::Cube({x,y,z}, ctr));
+			cad_struct m;
+			m.m = manifold::Manifold::Cube({x,y,z}, ctr);
+			c.push_back(m);
 			if (verbose) std::cout << "cube: " << x << "," << y << "," << z << " " << std::endl;
 			//if (verbose) std::cout << "cube: " << x << "," << y << "," << z << " " << manifoldError(m[m.size()-1].Status())  << td::endl;
 		}
@@ -284,7 +289,9 @@ std::string executeParameter(std::string parameter)
 				if (p[4] == "center")
 					ctr = true;
 			}
-			m.push_back(manifold::Manifold::Cylinder(h, rl, rh, seg, ctr));
+			cad_struct m;
+			m.m = manifold::Manifold::Cylinder(h, rl, rh, seg, ctr);
+			c.push_back(m);
 			if (verbose) std::cout << "cylinder: " << h << "," << rl << "," << rh << std::endl;
 			//if (verbose) std::cout << "cylinder: " << h << "," << rl << "," << rh << " " << manifoldError(m[m.size()-1].Status()) << std::endl;
 		}
@@ -303,8 +310,10 @@ std::string executeParameter(std::string parameter)
 			if (p.size() >= 2) {
 				seg = toI(p[1]);
 			}
-			m.push_back(manifold::Manifold::Sphere(r, seg));
-			if (verbose) std::cout << "sphere: " << r << " " << manifoldError(m[m.size()-1].Status()) << std::endl;
+			cad_struct m;
+			m.m = manifold::Manifold::Sphere(r, seg);
+			c.push_back(m);
+			if (verbose) std::cout << "sphere: " << r << " " << manifoldError(c[c.size()-1].m.Status()) << std::endl;
 		}
 		else return "sphere: no parameters";
 	}
@@ -312,13 +321,17 @@ std::string executeParameter(std::string parameter)
 	else if (t[0] == "icosahedron") {  //cmd --tetrahedron
 		manifold::MeshGL mesh = icosahedron();
 		//std::cout << "numPts: " << mesh.NumVert() << "  numTris: " << mesh.NumTri() << std::endl;
-		m.push_back(manifold::Manifold(mesh));
-		if (verbose) std::cout << "icosahedron: "<< manifoldError(m[m.size()-1].Status()) << std::endl;
+		cad_struct m;
+		m.m = manifold::Manifold(mesh);
+		c.push_back(m);
+		if (verbose) std::cout << "icosahedron: "<< manifoldError(c[c.size()-1].m.Status()) << std::endl;
 	}
 		
 	else if (t[0] == "tetrahedron") {  //cmd --tetrahedron
-		m.push_back(manifold::Manifold::Tetrahedron());
-		if (verbose) std::cout << "tetrahedron: "<< manifoldError(m[m.size()-1].Status()) << std::endl;
+		cad_struct m;
+		m.m = manifold::Manifold::Tetrahedron();
+		c.push_back(m);
+		if (verbose) std::cout << "tetrahedron: "<< manifoldError(c[c.size()-1].m.Status()) << std::endl;
 	}
 		
 	else if (t[0] == "extrude") {  //cmd --extrude:polyfilename,height[,div[,twistdeg[,scaletop]]]
@@ -349,9 +362,10 @@ std::string executeParameter(std::string parameter)
 				}
 				else return "extrude: malformed scale";
 			}
-			
-			m.push_back(manifold::Manifold::Extrude(pg, h, d, t, s));
-			if (verbose) std::cout << "extrude: "<< manifoldError(m[m.size()-1].Status()) << std::endl;
+			cad_struct m;
+			m.m = manifold::Manifold::Extrude(pg, h, d, t, s);
+			c.push_back(m);
+			if (verbose) std::cout << "extrude: "<< manifoldError(c[c.size()-1].m.Status()) << std::endl;
 				
 		}
 		else return "extrude: no parameters";
@@ -374,9 +388,10 @@ std::string executeParameter(std::string parameter)
 			if (p.size() >= 3) {
 				d = toI(p[2]);
 			}
-			
-			m.push_back(manifold::Manifold::Revolve(pg, seg, d));
-			if (verbose) std::cout << "revolve: "<< manifoldError(m[m.size()-1].Status()) << std::endl;
+			cad_struct m;
+			m.m = manifold::Manifold::Revolve(pg, seg, d);
+			c.push_back(m);
+			if (verbose) std::cout << "revolve: "<< manifoldError(c[c.size()-1].m.Status()) << std::endl;
 				
 		}
 		else return "revolve: no parameters";
@@ -405,9 +420,10 @@ std::string executeParameter(std::string parameter)
 			
 			std::vector<std::vector<float>> hm = loadHeightMap(filename);
 			manifold::MeshGL mesh =  heightmap2mesh(hm, height, contour);
-			//ExportMeshGL3MF("test.3mf", mesh);
-			m.push_back(manifold::Manifold(mesh));
-			if (verbose) std::cout << "heightmap: "<< manifoldError(m[m.size()-1].Status()) << std::endl;
+			cad_struct m;
+			m.m = manifold::Manifold(mesh);
+			c.push_back(m);
+			if (verbose) std::cout << "heightmap: "<< manifoldError(c[c.size()-1].m.Status()) << std::endl;
 		}
 		else return "heightmap: no parameters";
 	}
@@ -422,12 +438,12 @@ std::string executeParameter(std::string parameter)
 				double x =toD(p[0]); double y = toD(p[1]); double z = toD(p[2]);
 				if (all) {
 					if (verbose) std::cout << "translate(all): " << x << "," << y << "," << z << std::endl;
-					for (auto &mm : m)
-						mm = mm.Translate({x,y,z}); 
+					for (auto &mm : c)
+						mm.m = mm.m.Translate({x,y,z}); 
 				}
 				else {
 					if (verbose) std::cout << "translate(last): " << x << "," << y << "," << z << std::endl;
-					m[m.size()-1] = m[m.size()-1].Translate({x,y,z}); 
+					c[c.size()-1].m = c[c.size()-1].m.Translate({x,y,z}); 
 				}
 				
 			}
@@ -442,12 +458,12 @@ std::string executeParameter(std::string parameter)
 				double x =toD(p[0]); double y = toD(p[1]); double z = toD(p[2]);
 				if (all) {
 					if (verbose) std::cout << "rotate(all): " << x << "," << y << "," << z << std::endl;
-					for (auto &mm : m)
-						mm = mm.Rotate(x,y,z); 
+					for (auto &mm : c)
+						mm.m = mm.m.Rotate(x,y,z); 
 				}
 				else {
 					if (verbose) std::cout << "rotate(last): " << x << "," << y << "," << z << std::endl;
-					m[m.size()-1] = m[m.size()-1].Rotate(x,y,z);
+					c[c.size()-1].m = c[c.size()-1].m.Rotate(x,y,z);
 				}
 			}
 			else return "rotate: invalid parameters";
@@ -473,12 +489,12 @@ std::string executeParameter(std::string parameter)
 			
 		if (all) {
 			if (verbose) std::cout << "scale (all): " << s.x << "," << s.y << "," << s.z << std::endl;
-			for (auto &mm : m)
-				mm = mm.Scale(s); 
+			for (auto &mm : c)
+				mm.m = mm.m.Scale(s); 
 		}
 		else {
 			if (verbose) std::cout << "scale (last): " << s.x << "," << s.y << "," << s.z << std::endl;
-			m[m.size()-1] = m[m.size()-1].Scale(s);
+			c[c.size()-1].m = c[c.size()-1].m.Scale(s);
 		}
 			
 	}
@@ -488,18 +504,18 @@ std::string executeParameter(std::string parameter)
 			double s = toD(t[1]);
 			if (all) {
 				if (verbose) std::cout << "simplify(all): " << s << "..." << std::endl;
-				for (auto &mm : m) {
-					int before = mm.NumTri();
-					mm = mm.Simplify(s);
-					int after = mm.NumTri();
+				for (auto &mm : c) {
+					int before = mm.m.NumTri();
+					mm.m = mm.m.Simplify(s);
+					int after = mm.m.NumTri();
 					if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 				}
 			}
 			else {
 				if (verbose) std::cout << "simplify(last): " << s << "...";
-				int before = m[m.size()-1].NumTri();
-				m[m.size()-1] = m[m.size()-1].Simplify(s);
-				int after = m[m.size()-1].NumTri();
+				int before = c[c.size()-1].m.NumTri();
+				c[c.size()-1].m = c[c.size()-1].m.Simplify(s);
+				int after = c[c.size()-1].m.NumTri();
 				if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 			}
 		}
@@ -511,18 +527,18 @@ std::string executeParameter(std::string parameter)
 			int n = toI(t[1]);
 			if (all) {
 				if (verbose) std::cout << "refine(all): " << n << "..." << std::endl;
-				for (auto &mm : m) {
-					int before = mm.NumTri();
-					mm = mm.Refine(n);
-					int after = mm.NumTri();
+				for (auto &mm : c) {
+					int before = mm.m.NumTri();
+					mm.m = mm.m.Refine(n);
+					int after = mm.m.NumTri();
 					if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 				}
 			}
 			else {
 				if (verbose) std::cout << "refine(last): " << n << "...";
-				int before = m[m.size()-1].NumTri();
-				m[m.size()-1] = m[m.size()-1].Refine(n);
-				int after = m[m.size()-1].NumTri();
+				int before = c[c.size()-1].m.NumTri();
+				c[c.size()-1].m = c[c.size()-1].m.Refine(n);
+				int after = c[c.size()-1].m.NumTri();
 				if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 			}
 		}
@@ -534,18 +550,18 @@ std::string executeParameter(std::string parameter)
 			double l = toD(t[1]);
 			if (all) {
 				if (verbose) std::cout << "refinetolength(all): " << l << "..." << std::endl;
-				for (auto &mm : m) {
-					int before = mm.NumTri();
-					mm = mm.RefineToLength(l);
-					int after = mm.NumTri();
+				for (auto &mm : c) {
+					int before = mm.m.NumTri();
+					mm.m = mm.m.RefineToLength(l);
+					int after = mm.m.NumTri();
 					if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 				}
 			}
 			else {
 				if (verbose) std::cout << "refinetolength(last): " << l << "...";
-				int before = m[m.size()-1].NumTri();
-				m[m.size()-1] = m[m.size()-1].RefineToLength(l);
-				int after = m[m.size()-1].NumTri();
+				int before = c[c.size()-1].m.NumTri();
+				c[c.size()-1].m = c[c.size()-1].m.RefineToLength(l);
+				int after = c[c.size()-1].m.NumTri();
 				if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 			}
 		}
@@ -557,18 +573,18 @@ std::string executeParameter(std::string parameter)
 			double tl = toD(t[1]);
 			if (all) {
 				if (verbose) std::cout << "refinetotolerance(all): " << tl << "..." << std::endl;
-				for (auto &mm : m) {
-					int before = mm.NumTri();
-					mm = mm.RefineToTolerance(tl);
-					int after = mm.NumTri();
+				for (auto &mm : c) {
+					int before = mm.m.NumTri();
+					mm.m = mm.m.RefineToTolerance(tl);
+					int after = mm.m.NumTri();
 					if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 				}
 			}
 			else {
 				if (verbose) std::cout << "refinetotolerance(last): " << tl << "...";
-				int before = m[m.size()-1].NumTri();
-				m[m.size()-1] = m[m.size()-1].RefineToTolerance(tl);
-				int after = m[m.size()-1].NumTri();
+				int before = c[c.size()-1].m.NumTri();
+				c[c.size()-1].m = c[c.size()-1].m.RefineToTolerance(tl);
+				int after = c[c.size()-1].m.NumTri();
 				if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 			}
 		}
@@ -590,18 +606,18 @@ std::string executeParameter(std::string parameter)
 		}
 		if (all) {
 			if (verbose) std::cout << "smoothout(all): " << msa << "," << ms << "..." << std::endl;
-			for (auto &mm : m) {
-				int before = mm.NumTri();
-				mm = mm.SmoothOut(msa, ms);
-				int after = mm.NumTri();
+			for (auto &mm : c) {
+				int before = mm.m.NumTri();
+				mm.m = mm.m.SmoothOut(msa, ms);
+				int after = mm.m.NumTri();
 				if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 			}
 		}
 		else {
 			if (verbose) std::cout << "smoothout(last): " << msa << "," << ms << "...";
-			int before = m[m.size()-1].NumTri();
-			m[m.size()-1] = m[m.size()-1].SmoothOut(msa, ms);
-			int after = m[m.size()-1].NumTri();
+			int before = c[c.size()-1].m.NumTri();
+			c[c.size()-1].m = c[c.size()-1].m.SmoothOut(msa, ms);
+			int after = c[c.size()-1].m.NumTri();
 			if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 		}
 	}
@@ -611,9 +627,9 @@ std::string executeParameter(std::string parameter)
 		double ms=0;
 		if (t.size() >= 1) {
 			if (verbose) std::cout << "smoothbynormals... " ;
-			int before = m[m.size()-1].NumTri();
-			m[m.size()-1] = m[m.size()-1].SmoothByNormals(0);
-			int after = m[m.size()-1].NumTri();
+			int before = c[c.size()-1].m.NumTri();
+			c[c.size()-1].m = c[c.size()-1].m.SmoothByNormals(0);
+			int after = c[c.size()-1].m.NumTri();
 			if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 		}
 	}
@@ -623,29 +639,46 @@ std::string executeParameter(std::string parameter)
 		
 	else if (t[0] == "union") { //cmd --union
 		if (verbose) std::cout << "union" << std::endl;
+		std::vector<manifold::Manifold> m;
+		for (auto mm : c) m.push_back(mm.m);
 		manifold::Manifold u = manifold::Manifold::BatchBoolean(m, manifold::OpType::Add);
-		m.clear();
-		m.push_back(u);
+		cad_struct um;
+		um.m = u;
+		c.clear();
+		c.push_back(um);
 	}
 		
 	else if (t[0] == "subtract") { //cmd --subtract
-		manifold::Manifold s = manifold::Manifold::BatchBoolean(m, manifold::OpType::Subtract);
-		m.clear();
-		m.push_back(s);
 		if (verbose) std::cout << "subtract" << std::endl;
+		std::vector<manifold::Manifold> m;
+		for (auto mm : c) m.push_back(mm.m);
+		manifold::Manifold s = manifold::Manifold::BatchBoolean(m, manifold::OpType::Subtract);
+		cad_struct sm;
+		sm.m = s;
+		c.clear();
+		c.push_back(sm);
 	}
 		
 	else if (t[0] == "intersect") { //cmd --intersect
-		manifold::Manifold i = manifold::Manifold::BatchBoolean(m, manifold::OpType::Intersect);
-		m.clear();
-		m.push_back(i);
 		if (verbose) std::cout << "intersect" << std::endl;
+		std::vector<manifold::Manifold> m;
+		for (auto mm : c) m.push_back(mm.m);
+		manifold::Manifold i = manifold::Manifold::BatchBoolean(m, manifold::OpType::Intersect);
+		cad_struct im;
+		im.m = i;
+		c.clear();
+		c.push_back(im);
+		
 	}
 		
 	else if (t[0] == "hull") { //cmd --hull
-		manifold::Manifold u = manifold::Manifold::Hull(m);
-		m.clear();
-		m.push_back(u);
+	std::vector<manifold::Manifold> m;
+		for (auto mm : c) m.push_back(mm.m);
+		manifold::Manifold h = manifold::Manifold::Hull(m);
+		cad_struct hm;
+		hm.m = h;
+		c.clear();
+		c.push_back(hm);
 		if (verbose) std::cout << "hull" << std::endl;
 	}
 	else return "Unrecognized command: "+t[0];
