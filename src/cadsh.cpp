@@ -178,9 +178,7 @@ std::string executeParameter(std::string parameter)
 			}
 			else if (p.extension() == ".stl") {
 				manifold::MeshGL msh = ImportMeshSTL(t[1]);
-				if (msh.Merge()) 
-					if (verbose) 
-						std::cout << "load: STL file fixed" << std::endl;
+				msh = msh.Merge();
 				manifold::Manifold mm(msh);
 				if (mm.Status() != manifold::Manifold::Error::NoError)
 					//return "load: STL too borked to make a Manifold";
@@ -192,9 +190,7 @@ std::string executeParameter(std::string parameter)
 			}
 			else if (p.extension() == ".obj") {
 				manifold::MeshGL msh = LoadOBJ(t[1]);
-				if (msh.Merge()) 
-					if (verbose) 
-						std::cout << "load: OBJ file fixed" << std::endl;
+				msh = msh.Merge();
 				manifold::Manifold mm(msh);
 				if (mm.Status() != manifold::Manifold::Error::NoError)
 					//return "load: OBJ too borked to make a Manifold";
@@ -240,7 +236,7 @@ std::string executeParameter(std::string parameter)
 				<< " NumProp:" << c[i].m.NumProp()
 				<< " NumPropVert:" << c[i].m.NumPropVert()
 				<< " Genus:" << c[i].m.Genus()
-				<< " Tolerance:" << c[i].m.GetTolerance()
+				//<< " Tolerance:" << c[i].m.GetTolerance()
 				<< " Status:" << manifoldError(c[i].m.Status()) 
 				<< std::endl;
 	}
@@ -311,7 +307,7 @@ std::string executeParameter(std::string parameter)
 					ctr = true;
 			}
 			cad_struct m;
-			m.m = manifold::Manifold::Cylinder(h, rl, rh, seg, ctr);
+			m.m = manifold::Manifold::Cylinder(h, rl, rh, {seg}, ctr);
 			c.push_back(m);
 			if (verbose) std::cout << "cylinder: " << h << "," << rl << "," << rh << std::endl;
 			//if (verbose) std::cout << "cylinder: " << h << "," << rl << "," << rh << " " << manifoldError(m[m.size()-1].Status()) << std::endl;
@@ -332,7 +328,7 @@ std::string executeParameter(std::string parameter)
 				seg = toI(p[1]);
 			}
 			cad_struct m;
-			m.m = manifold::Manifold::Sphere(r, seg);
+			m.m = manifold::Manifold::Sphere(r, {seg});
 			c.push_back(m);
 			if (verbose) std::cout << "sphere: " << r << " " << manifoldError(c[c.size()-1].m.Status()) << std::endl;
 		}
@@ -410,7 +406,7 @@ std::string executeParameter(std::string parameter)
 				d = toI(p[2]);
 			}
 			cad_struct m;
-			m.m = manifold::Manifold::Revolve(pg, seg, d);
+			m.m = manifold::Manifold::Revolve(pg, {seg}, d);
 			c.push_back(m);
 			if (verbose) std::cout << "revolve: "<< manifoldError(c[c.size()-1].m.Status()) << std::endl;
 				
@@ -611,7 +607,8 @@ std::string executeParameter(std::string parameter)
 		}
 		else return "refinetotolerance: no parameter";
 	}
-		
+	
+	/*
 	else if (t[0] == "smoothout") { //cmd --smoothout:[msa[,ms]]		
 		double msa=60.0;
 		double ms=0;
@@ -642,6 +639,7 @@ std::string executeParameter(std::string parameter)
 			if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 		}
 	}
+	*/
 		
 	else if (t[0] == "smoothbynormals") { //cmd --smoothbynormals
 		double msa=60.0;
@@ -649,7 +647,7 @@ std::string executeParameter(std::string parameter)
 		if (t.size() >= 1) {
 			if (verbose) std::cout << "smoothbynormals... " ;
 			int before = c[c.size()-1].m.NumTri();
-			c[c.size()-1].m = c[c.size()-1].m.SmoothByNormals(0);
+			c[c.size()-1].m = c[c.size()-1].m.SmoothByNormals();
 			int after = c[c.size()-1].m.NumTri();
 			if (verbose) std::cout << " (triangles: " << before << "/" << after << ")" << std::endl;
 		}
