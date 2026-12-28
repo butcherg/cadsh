@@ -183,11 +183,26 @@ std::string executeParameter(std::string parameter)
 						std::cout << "load: STL file fixed" << std::endl;
 				manifold::Manifold mm(msh);
 				if (mm.Status() != manifold::Manifold::Error::NoError)
-					return "load: STL too borked to make a Manifold";
+					//return "load: STL too borked to make a Manifold";
+					return manifoldError(mm.Status());
 				cad_struct cm;
 				cm.m = mm;
 				c.push_back(cm);
-				if (verbose) std::cout << "load:" << t[1] << ", " << c.size() << " meshes" << std::endl;
+				if (verbose) std::cout << "load:" << t[1] << ", 1 mesh" << std::endl;
+			}
+			else if (p.extension() == ".obj") {
+				manifold::MeshGL msh = LoadOBJ(t[1]);
+				if (msh.Merge()) 
+					if (verbose) 
+						std::cout << "load: OBJ file fixed" << std::endl;
+				manifold::Manifold mm(msh);
+				if (mm.Status() != manifold::Manifold::Error::NoError)
+					//return "load: OBJ too borked to make a Manifold";
+					return manifoldError(mm.Status());
+				cad_struct cm;
+				cm.m = mm;
+				c.push_back(cm);
+				if (verbose) std::cout << "load:" << t[1] << ", 1 mesh" << std::endl;
 			}
 			else
 				std::cout << "invalid filename: " << t[1] << std::endl;
@@ -228,6 +243,12 @@ std::string executeParameter(std::string parameter)
 				<< " Tolerance:" << c[i].m.GetTolerance()
 				<< " Status:" << manifoldError(c[i].m.Status()) 
 				<< std::endl;
+	}
+	
+	else if (t[0] == "name") {
+		if (verbose) std::cout << "naming last mesh \"" << t[1] << "\"" << std::endl;
+		if (c.size() > 0 && t.size() > 0)
+			c[c.size()-1].name = t[1];
 	}
 		
 	else if (t[0] == "calculatenormals") {

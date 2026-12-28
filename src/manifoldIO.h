@@ -9,6 +9,8 @@ struct cad_struct {
 	std::string uuid;
 };
 
+manifold::MeshGL LoadOBJ(const std::string& filename);
+
 //STL routines:
 manifold::MeshGL ImportMeshSTL(const std::string& filename);
 

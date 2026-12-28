@@ -398,6 +398,52 @@ bool ExportMeshes3MF(const std::string& filename, const std::vector<cad_struct> 
 }
 
 
+//OBJ
+
+manifold::MeshGL LoadOBJ(const std::string& filename) {
+	std::vector<float> positions;
+	std::vector<uint32_t> indices;
+	
+	std::ifstream file(filename);
+	std::string line;
+	
+	if (!file) throw std::runtime_error("Cannot open ASCII OBJ");
+	
+	while (std::getline(file, line)) {
+		std::vector<std::string> tokens;
+    
+		// Wrap the string in a stream
+		std::stringstream ss(line);
+		std::string token;
+    
+		// Read tokens separated by a comma ','
+		while (std::getline(ss, token, ' ')) {
+			tokens.push_back(token);
+		}
+		
+		if (tokens[0] == "v") {
+			positions.push_back(std::stof(tokens[1]));
+			positions.push_back(std::stof(tokens[2]));
+			positions.push_back(std::stof(tokens[3]));
+		}
+		else if (tokens[0] == "f") {
+			indices.push_back(std::stoi(tokens[1]));
+			indices.push_back(std::stoi(tokens[2]));
+			indices.push_back(std::stoi(tokens[3]));
+		}
+
+	}
+	
+	std::cout << positions.size() << " vertices, " << indices.size() << " triangles" << std::endl;
+	
+	manifold::MeshGL mesh;
+	mesh.vertProperties = std::move(positions);
+	mesh.triVerts = std::move(indices);
+	return mesh;
+	
+}
+
+
 //STL
 
 //Binary/ASCII STL loader with weld-tolerance dedup courtesy of Microsoft CoPilot:
