@@ -75,7 +75,7 @@ cadsh commands are based on the capabilities of the Manifold library; its docume
 
 ## Building
 
-cadsh requires at least C++17, and the Manifold library.  cmake is used to configure the build system; there is one option: BUILD_MANIFOLD.  This option has three possible values:
+cadsh requires at least C++17, and the Manifold 4.0.0 library.  cmake is used to configure the build system; there is one option: BUILD_MANIFOLD.  This option has three possible values:
 
 1. GITHUB - Clones the Manifold library, builds it, and installs it to a local external/usr/ tree in the build directory.
 2. SRCPKG - Downloads a Manifold source package, builds it, and installs it to a local external/usr/ tree in the build directory.
